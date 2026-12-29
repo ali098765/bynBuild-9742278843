@@ -3,10 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/marquee_colors.dart';
 import '../theme/marquee_text.dart';
 
-/// How much of the ticket's detail to draw (docs/DESIGN.md §7).
 enum MarkDetail { full, small, tiny }
 
-/// The Cinemakom mark, displaying the custom brand asset inside the app.
 class CinemakomMark extends StatelessWidget {
   const CinemakomMark({
     super.key,
@@ -16,7 +14,6 @@ class CinemakomMark extends StatelessWidget {
     this.semanticLabel = 'Cinema F',
   });
 
-  /// Width and height of the square box the brand mark is scaled into.
   final double size;
   final Color color;
   final MarkDetail? detail;
@@ -36,7 +33,7 @@ class CinemakomMark extends StatelessWidget {
       height: size,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,
-      errorBuilder: (_, __, ___) => SizedBox.square(dimension: size),
+      errorBuilder: (_, _, _) => SizedBox.square(dimension: size),
     );
     return semanticLabel == null
         ? image
@@ -44,7 +41,6 @@ class CinemakomMark extends StatelessWidget {
   }
 }
 
-/// Builds a [Path] from the op list in brand_paths.g.dart.
 @visibleForTesting
 Path buildMarkPath(List<double> ops) {
   final path = Path()..fillType = PathFillType.evenOdd;
@@ -78,13 +74,11 @@ Path buildMarkPath(List<double> ops) {
   return path;
 }
 
-/// Mark plus wordmark. The UI language decides which name leads.
 class CinemakomLogo extends StatelessWidget {
   const CinemakomLogo({super.key, this.markSize = 72});
 
   final double markSize;
 
-  /// The two names, the UI language's first: text, style, direction.
   static List<(String, TextStyle, TextDirection?)> _lines(
     bool arabic,
     double markSize,
@@ -122,8 +116,6 @@ class CinemakomLogo extends StatelessWidget {
   static bool _arabic(BuildContext context) =>
       Localizations.localeOf(context).languageCode == 'ar';
 
-  /// How wide the logo is at [markSize], without building it (the top bar
-  /// plans its room with it). The user's text size doesn't change it.
   static double widthFor(BuildContext context, {double markSize = 72}) {
     final arabic = _arabic(context);
     var names = 0.0;
@@ -148,7 +140,6 @@ class CinemakomLogo extends StatelessWidget {
     ];
     return Semantics(
       label: 'Cinema F',
-      // A logo keeps its size: the user's text size doesn't scale it.
       child: ExcludeSemantics(
         child: MediaQuery.withNoTextScaling(
           child: Row(
