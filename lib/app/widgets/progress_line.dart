@@ -63,8 +63,12 @@ class _ProgressLineState extends State<ProgressLine>
     }
   }
 
-  @override
-  void dispose() {
+@override
+void dispose() {
+  super.dispose();
+
+  // خلي بقية أوامر dispose الموجودة هنا
+}
     _drift.dispose();
     super.dispose();
   }
