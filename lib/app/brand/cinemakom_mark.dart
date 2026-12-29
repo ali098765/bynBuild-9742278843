@@ -6,8 +6,7 @@ import '../theme/marquee_text.dart';
 /// How much of the ticket's detail to draw (docs/DESIGN.md §7).
 enum MarkDetail { full, small, tiny }
 
-/// The Cinemakom ticket mark, drawn from the generated paths: sharp at any
-/// size, no image decoding. Detail follows [size] unless [detail] is given.
+/// The Cinemakom mark, displaying the custom brand asset inside the app.
 class CinemakomMark extends StatelessWidget {
   const CinemakomMark({
     super.key,
@@ -17,7 +16,7 @@ class CinemakomMark extends StatelessWidget {
     this.semanticLabel = 'Cinema F',
   });
 
-  /// Width and height of the square box the 100×100 design is scaled into.
+  /// Width and height of the square box the brand mark is scaled into.
   final double size;
   final Color color;
   final MarkDetail? detail;
@@ -31,56 +30,18 @@ class CinemakomMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final painter = CustomPaint(
-      size: Size.square(size),
-      painter: _MarkPainter(detail ?? detailFor(size), color),
+    final image = Image.asset(
+      'assets/brand/app_icon_256.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, __, ___) => SizedBox.square(dimension: size),
     );
     return semanticLabel == null
-        ? painter
-        : Semantics(label: semanticLabel, image: true, child: painter);
+        ? image
+        : Semantics(label: semanticLabel, image: true, child: image);
   }
-}
-
-class _MarkPainter extends CustomPainter {
-  const _MarkPainter(this.detail, this.color);
-
-  final MarkDetail detail;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 100, size.height / 100);
-    // Cinema F: a bold custom F with a moving-colour-inspired rainbow finish.
-    final f = Path()
-      ..moveTo(24, 13)
-      ..lineTo(80, 13)
-      ..lineTo(80, 31)
-      ..lineTo(43, 31)
-      ..lineTo(43, 44)
-      ..lineTo(73, 44)
-      ..lineTo(73, 62)
-      ..lineTo(43, 62)
-      ..lineTo(43, 88)
-      ..lineTo(22, 88)
-      ..close();
-    final paint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          MarqueeColors.cyan,
-          MarqueeColors.skyBlue,
-          MarqueeColors.purple,
-        ],
-      ).createShader(const Rect.fromLTWH(18, 10, 68, 82));
-    canvas.drawPath(f, paint);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_MarkPainter old) =>
-      old.detail != detail || old.color != color;
 }
 
 /// Builds a [Path] from the op list in brand_paths.g.dart.
