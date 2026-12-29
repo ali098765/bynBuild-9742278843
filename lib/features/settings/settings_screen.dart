@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/brand/cinemakom_mark.dart';
 import '../../app/l10n/app_localizations.dart';
@@ -13,27 +12,23 @@ import '../../app/theme/marquee_text.dart';
 import '../../app/widgets/choice_picker.dart';
 import '../../app/widgets/liquid_glass.dart';
 import '../../app/widgets/media_text.dart';
+import '../../app/widgets/page_end.dart';
 import '../../app/widgets/reading_width.dart';
-import '../../app/widgets/say.dart';
 import '../../app/widgets/tab_page.dart';
-import '../../core/diagnostics/crash_reports.dart';
 import '../../core/platform/file_dialogs.dart';
 import '../../core/platform/platform_info.dart';
 import '../../core/storage/preferences.dart';
 import '../../data/repositories/downloads_repository.dart'
     show defaultDesktopFolder;
-import '../updates/update_flow.dart';
 import '../updates/update_providers.dart';
 import 'gallery_flow.dart';
-import 'report_flow.dart';
 import 'settings_labels.dart';
 import 'widgets/settings_group.dart';
-import '../../app/widgets/page_end.dart';
 
 /// Settings: language, screen rotation (phones and tablets), default
 /// quality, subtitles and subtitle size, how far a double tap (phones
 /// and tablets) or an arrow key (desktop) skips, downloads (the folder on
-/// desktop, the gallery on Android phones and tablets), help, then the mark, the
+/// desktop, the gallery on Android phones and tablets), then the mark, the
 /// app's name and the credit to Earthlink (DESIGN.md §8).
 /// Changes apply at once and are saved.
 class SettingsScreen extends ConsumerWidget {
@@ -49,9 +44,7 @@ class SettingsScreen extends ConsumerWidget {
     final text = MarqueeText.of(context);
     final settings = ref.watch(settingsProvider);
     final glass = ref.watch(liquidGlassProvider);
-    final update = ref.watch(appUpdateProvider);
     final installed = ref.watch(installedVersionProvider);
-    final check = ref.watch(updateCheckProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final gutter = MarqueeSpace.pageGutter(MediaQuery.sizeOf(context).width);
 
@@ -332,83 +325,6 @@ class SettingsScreen extends ConsumerWidget {
               ),
               speedNote,
             ],
-            const SizedBox(height: MarqueeSpace.xxl),
-            SettingsGroup(
-              title: l10n.settingsHelp,
-              rows: [
-                // One row, so the keyboard's focus stays on it when a check
-                // finds a version.
-                SettingsRow(
-                  label: update == null
-                      ? l10n.settingsCheckNow
-                      : l10n.settingsNewVersion,
-                  value:
-                      update?.version ??
-                      updateCheckLabel(l10n, check, installed),
-                  onTap: () => update == null
-                      ? ref.read(updateCheckProvider.notifier).run()
-                      : openUpdatePage(context),
-                ),
-                SettingsRow(
-                  label: l10n.settingsCheckUpdates,
-                  value: settings.checkForUpdates
-                      ? l10n.settingsCheckUpdatesOn
-                      : l10n.settingsCheckUpdatesOff,
-                  onTap: () =>
-                      notifier.setCheckForUpdates(!settings.checkForUpdates),
-                ),
-                if (CrashReports.instance.available)
-                  SettingsRow(
-                    label: l10n.settingsCrashReports,
-                    value: settings.crashReports
-                        ? l10n.settingsCrashReportsOn
-                        : l10n.settingsCrashReportsOff,
-                    onTap: () =>
-                        notifier.setCrashReports(!settings.crashReports),
-                  ),
-                SettingsRow(
-                  label: l10n.settingsReportBug,
-                  onTap: () => _reportBug(context, ref),
-                ),
-                SettingsRow(
-                  label: l10n.settingsActivityLog,
-                  onTap: () => context.go(AppRoutes.activityLog),
-                ),
-                SettingsRow(
-                  label: l10n.settingsFrameRate,
-                  value: settings.showFrameRate
-                      ? l10n.settingsFrameRateOn
-                      : l10n.settingsFrameRateOff,
-                  onTap: () => ref
-                      .read(settingsProvider.notifier)
-                      .setShowFrameRate(!settings.showFrameRate),
-                ),
-                SettingsRow(
-                  label: l10n.settingsGithub,
-                  onTap: () => _open(context, Uri.parse(projectUrl)),
-                ),
-                SettingsRow(
-                  label: l10n.settingsAbout,
-                  onTap: () => showLicensePage(
-                    context: context,
-                    applicationName: l10n.appTitle,
-                    applicationVersion: installed,
-                    applicationIcon: const Padding(
-                      padding: EdgeInsets.all(MarqueeSpace.l),
-                      child: CinemakomMark(size: 64),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (CrashReports.instance.available)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  top: MarqueeSpace.s,
-                  start: MarqueeSpace.xs,
-                ),
-                child: Text(l10n.settingsCrashReportsNote, style: text.caption),
-              ),
             if (kDebugMode) ...[
               const SizedBox(height: MarqueeSpace.xxl),
               // Developer tools: debug builds only, so not localized.
@@ -446,47 +362,5 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
-  }
-}
-
-enum _ReportWay { email, github }
-
-/// Report a bug: by email (first: most users have no GitHub account) or on
-/// GitHub, either way filled in with the version and the device.
-Future<void> _reportBug(BuildContext context, WidgetRef ref) async {
-  final l10n = AppLocalizations.of(context);
-  final way = await showChoicePicker<_ReportWay?>(
-    context,
-    title: l10n.settingsReportBug,
-    selected: null,
-    choices: [
-      Choice(_ReportWay.email, l10n.bugReportByEmail),
-      Choice(_ReportWay.github, l10n.bugReportOnGithub),
-    ],
-  );
-  if (way == null || !context.mounted) return;
-  final info = await ref.read(bugReportInfoProvider.future);
-  if (!context.mounted) return;
-  await _open(
-    context,
-    way == _ReportWay.email
-        ? bugReportEmailUri(l10n, info)
-        : bugReportGithubUri(info),
-  );
-}
-
-/// Opens [uri] in another app; if none can, says where to write instead.
-Future<void> _open(BuildContext context, Uri uri) async {
-  final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.of(context);
-  final fallback = l10n.bugReportNoApp(context.isolate(bugReportEmail));
-  var opened = false;
-  try {
-    opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } on Exception {
-    opened = false;
-  }
-  if (!opened) {
-    messenger.say(fallback);
   }
 }
